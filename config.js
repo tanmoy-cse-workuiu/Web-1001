@@ -1,4 +1,4 @@
-// Public client configuration. Only use your Supabase project URL and PUBLISHABLE key here.
-// Never put a service_role key, database password, or other secret in browser code.
-export const SUPABASE_URL = "";
-export const SUPABASE_PUBLISHABLE_KEY = "";
+// Supabase project URL and publishable key are public client identifiers.
+// NEVER add a service_role key, secret key, or database password here.
+export const SUPABASE_URL = "https://avvizxhdfzyfkmivzqhf.supabase.co";
+export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2MGkT3Uh95-MWg2H1cE0fw_wsTT6-zK";
