@@ -1,38 +1,38 @@
 # Classroom — Student Management System
 
-Beginner-friendly student management website built with **HTML, CSS, and vanilla JavaScript**, Supabase (Postgres + Auth), and Vercel.
+Student-management website using **HTML, CSS, JavaScript**, Supabase (PostgreSQL + Auth), GitHub and Vercel Hobby.
+
+## Deployed app
+https://classroom-student-manager.vercel.app
+
+## Current database
+- Supabase project: `student-management-system`, region `ap-southeast-1` (Singapore), Free plan
+- Database: `public.students` with `id, owner_id, student_no, name, email, department, cgpa, semester, status, created_at`
+- Existing table and RLS policies preserved; semester/status columns added non-destructively.
+- `supabase/schema.sql` documents the applied extension. Do NOT use an old table-creation script that names the columns `student_id` or `full_name`.
 
 ## Features
-- Email/password sign-up, sign-in, sign-out (Supabase Auth)
-- Add, list, search, filter, edit, and delete student records
-- Total students, active students, and department counts
-- Mobile-friendly layout
-- Row Level Security (RLS): users can only access their own students
+- Sign up / sign in / sign out with Supabase email-password authentication.
+- Add, list, search, filter, edit and delete student records.
+- Dashboard with total, active, and department counts.
+- Per-user access: database-level Row Level Security limits all operations to the owner.
+- Browser-visible `config.js` holds only the Supabase **publishable** key (not secret).
+- Email verification may be required. Supabase authentication URL configuration should include the production site domain for verification links.
 
-## Set up the database
-1. Create a **Free** Supabase project (region close to your users).
-2. In Supabase SQL Editor, run `supabase/schema.sql`.
-3. Under Project Settings → API (or API Keys), obtain the project URL and the **publishable** key.
-4. Edit `config.js` in GitHub and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. These are safe in the browser only because RLS protects student data. **Never use a service_role/secret key in the frontend.**
-5. Supabase Auth email confirmation is enabled by default; follow the sign-up verification email before signing in. Configure Supabase Auth URL settings with your Vercel domain if you want email links to redirect back to the app.
+## Architecture
+- `index.html`: markup
+- `style.css`: responsive presentation
+- `main.js`: browser behavior and Supabase API requests
+- `config.js`: public client identifiers (NOT secret credentials)
+- `supabase/schema.sql`: non-destructive extension of the existing database
 
-## Deploy
-Connect this GitHub repository to Vercel Hobby (free). This is a static project: no build command and no installed packages needed. Each push to `main` triggers another production deployment.
+## Git version control without installing software
+Open this repository at https://github.com/tanmoy-cse-workuiu/Web-1001.
+Click a file, click pencil to edit, then commit. Use History to review previous commits.
+Create a branch for experiments and a pull request to merge reviewed changes to main.
+Vercel GitHub auto-deploy requires a separate Vercel GitHub Login Connection;
+until linked, this app has been deployed directly from the repository content.
 
-## Git version control
-Git remembers saved revisions (commits). GitHub hosts your repository.
-- GitHub browser: open a file → pencil icon → edit → **Commit changes**.
-- **Commits** tab: see history and changes.
-- **Branches**: isolate new work from `main`.
-- **Pull request**: review and merge a branch.
-- Vercel rebuilds from every new commit on `main`.
-
-## Files
-- `index.html` — page structure
-- `style.css` — visual design
-- `main.js` — interactions, Supabase Auth and database requests
-- `config.js` — public API configuration
-- `supabase/schema.sql` — database and per-user security policies
-
-## Notes
-Use test data during initial setup. Student records may be sensitive; account owners should follow their institution's privacy rules and should not treat this starter as a production-grade university information system. Vercel Hobby is intended for personal, non-commercial use and is subject to platform limits.
+## Free-tier caution
+Vercel Hobby is intended for personal/non-commercial projects; services impose quotas.
+Use fictional test students until you have checked institutional data-handling rules.
