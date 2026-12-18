@@ -68,3 +68,10 @@ body.writing-mode #writingPractice{padding:6px 0;margin:0;border:0;box-shadow:no
 .task-prompt-pane::-webkit-scrollbar-thumb:hover{background:#8696b1}
 .task-splitter{height:var(--prompt-pane-height);align-self:start}
 @media(max-width:760px){.task-workspace{--prompt-pane-height:clamp(220px,48vh,440px)}}
+
+/* Match both answer editors to the prompt pane height, with local scrolling. */
+body.writing-mode .task-workspace textarea[data-answer]{min-height:calc(var(--prompt-pane-height) - 66px);max-height:calc(var(--prompt-pane-height) - 66px);overflow-y:scroll;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#aeb8c8 #edf1f6}
+.task-workspace textarea[data-answer]::-webkit-scrollbar{width:13px}
+.task-workspace textarea[data-answer]::-webkit-scrollbar-track{background:#edf1f6;border-radius:5px}
+.task-workspace textarea[data-answer]::-webkit-scrollbar-thumb{background:#aeb8c8;border:2px solid #edf1f6;border-radius:5px}
+.task-workspace textarea[data-answer]::-webkit-scrollbar-thumb:hover{background:#8696b1}
