@@ -83,9 +83,9 @@ function editor(number, shared, notifyShared, notifyPrompt) {
       <label>Duration
         <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
       </label>
-      <div data-custom class="writing-custom hidden">
-        <label>Minutes<input data-minutes type="number" min="0" max="9999" step="1" value="1"></label>
-        <label>Seconds<input data-seconds type="number" min="0" max="59" step="1" value="0"></label>
+      <div data-custom class="writing-custom">
+        <label>Custom minutes<input data-minutes type="number" min="0" max="9999" step="1" value="2"></label>
+        <label>Custom seconds<input data-seconds type="number" min="0" max="59" step="1" value="0"></label>
       </div>
     </div>
     <div class="writing-stats">
@@ -103,7 +103,7 @@ function editor(number, shared, notifyShared, notifyPrompt) {
       <textarea data-answer rows="6" placeholder="Start writing here…"></textarea>
     </label>`;
   const get = name => card.querySelector("[data-" + name + "]");
-  const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
+  const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
   const session = createSession();
   const totals = createTotals(number, getStorage());
@@ -134,10 +134,18 @@ function editor(number, shared, notifyShared, notifyPrompt) {
     notifyShared();
   }
   function resetTimer() { if (shared.running(Date.now())) return; showShared = false; stop(); session.reset(chosen()); render(); }
-  function durationChanged() { custom.classList.toggle("hidden", preset.value !== "custom"); resetTimer(); }
-  preset.addEventListener("change", durationChanged);
-  minutes.addEventListener("input", durationChanged);
-  seconds.addEventListener("input", durationChanged);
+  function presetChanged() {
+    if (preset.value !== "custom") {
+      const duration = Number(preset.value);
+      minutes.value = String(Math.floor(duration / 60));
+      seconds.value = String(duration % 60);
+    }
+    resetTimer();
+  }
+  function customChanged() { preset.value = "custom"; resetTimer(); }
+  preset.addEventListener("change", presetChanged);
+  minutes.addEventListener("input", customChanged);
+  seconds.addEventListener("input", customChanged);
   start.addEventListener("click", () => {
     if (shared.running(Date.now()) || !chosen() || session.read(Date.now()).state === "running") return;
     showShared = false;
@@ -181,9 +189,9 @@ function sharedTimer(shared, getEditors) {
       <label>Shared duration
         <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
       </label>
-      <div data-custom class="writing-custom hidden">
-        <label>Minutes<input data-minutes type="number" min="0" max="9999" step="1" value="1"></label>
-        <label>Seconds<input data-seconds type="number" min="0" max="59" step="1" value="0"></label>
+      <div data-custom class="writing-custom">
+        <label>Custom minutes<input data-minutes type="number" min="0" max="9999" step="1" value="2"></label>
+        <label>Custom seconds<input data-seconds type="number" min="0" max="59" step="1" value="0"></label>
       </div>
     </div>
     <div class="writing-stats shared-stats">
@@ -194,7 +202,7 @@ function sharedTimer(shared, getEditors) {
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start both timers</button><button type="button" class="ghost" data-reset>Reset shared timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start both boxes.</p>`;
   const get = name => card.querySelector("[data-" + name + "]");
-  const preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
+  const preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), first = get("first"), second = get("second"), status = get("status");
   const taskPrompts = [get("task-one"), get("task-two")];
   taskPrompts.forEach((prompt, i) => prompt.addEventListener("input", () => { grow(prompt); getEditors()[i]?.setPrompt(prompt.value); }));
@@ -217,10 +225,18 @@ function sharedTimer(shared, getEditors) {
     getEditors().forEach(e => e.showShared(false));
     render();
   }
-  function durationChanged() { custom.classList.toggle("hidden", preset.value !== "custom"); resetTimer(); }
-  preset.addEventListener("change", durationChanged);
-  minutes.addEventListener("input", durationChanged);
-  seconds.addEventListener("input", durationChanged);
+  function presetChanged() {
+    if (preset.value !== "custom") {
+      const duration = Number(preset.value);
+      minutes.value = String(Math.floor(duration / 60));
+      seconds.value = String(duration % 60);
+    }
+    resetTimer();
+  }
+  function customChanged() { preset.value = "custom"; resetTimer(); }
+  preset.addEventListener("change", presetChanged);
+  minutes.addEventListener("input", customChanged);
+  seconds.addEventListener("input", customChanged);
   reset.addEventListener("click", resetTimer);
   start.addEventListener("click", () => {
     const now = Date.now(), editors = getEditors();
