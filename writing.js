@@ -28,9 +28,6 @@ function editor(number) {
   card.className = "writing-card";
   card.innerHTML = `
     <h3>Writing box ${number}</h3>
-    <label>Prompt / question (optional)
-      <textarea data-prompt rows="2" placeholder="Type or paste a question here"></textarea>
-    </label>
     <div class="writing-controls">
       <label>Duration
         <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
@@ -47,6 +44,9 @@ function editor(number) {
     </div>
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start timer</button><button type="button" class="ghost" data-reset>Reset timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start.</p>
+    <label>Prompt / question (optional)
+      <textarea data-prompt rows="2" placeholder="Type or paste a question here"></textarea>
+    </label>
     <label>Your writing
       <textarea data-answer rows="6" placeholder="Start writing here…"></textarea>
     </label>`;
