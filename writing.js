@@ -392,11 +392,26 @@ function sharedTimer(shared, getEditors, promptImage) {
     setPrompt(index, value) { const prompt = taskPrompts[index]; if (prompt.value !== value) prompt.value = value; grow(prompt); }
   };
 }
-let editors = [], sharedControl = null, promptImageControl = null;
+let editors = [], sharedControl = null, promptImageControl = null, writingAllowed = false;
+export function isWritingRoute(allowed, hash) { return allowed && hash === "#writingPractice"; }
+function applyWritingRoute() {
+  const active = isWritingRoute(writingAllowed, window.location.hash);
+  const changed = document.body.classList.contains("writing-mode") !== active;
+  document.body.classList.toggle("writing-mode", active);
+  if (active) {
+    requestAnimationFrame(() => {
+      resizeWriting();
+      if (changed) window.scrollTo(0, 0);
+    });
+  }
+}
+window.addEventListener("hashchange", applyWritingRoute);
 export function setWritingAccess(allowed) {
   const host = document.getElementById("writingPractice");
   const link = document.getElementById("writingNav");
+  writingAllowed = allowed;
   link.classList.toggle("hidden", !allowed);
+  document.getElementById("writingMobileNav").classList.toggle("hidden", !allowed);
   host.classList.toggle("hidden", !allowed);
   if (!allowed) {
     sharedControl?.dispose();
@@ -406,11 +421,19 @@ export function setWritingAccess(allowed) {
     editors.forEach(e => e.dispose());
     editors = [];
     host.replaceChildren();
+    applyWritingRoute();
     return;
   }
-  if (editors.length) { requestAnimationFrame(resizeWriting); return; }
+  if (editors.length) { applyWritingRoute(); return; }
   const heading = document.createElement("h2");
   heading.textContent = "Timed writing practice";
+  const header = document.createElement("div");
+  header.className = "writing-workspace-header";
+  const back = document.createElement("a");
+  back.href = "#content";
+  back.className = "ghost writing-back";
+  back.textContent = "← Back to dashboard";
+  header.append(heading, back);
   const help = document.createElement("p");
   help.className = "muted";
   help.textContent = "Use the shared timer for both boxes, or use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Daily and all-time counts include added words even outside timers and are saved in this browser; drafts stay on this page only.";
@@ -423,9 +446,9 @@ export function setWritingAccess(allowed) {
   editors = [editor(1, shared, notifyShared, notifyPrompt, promptImageControl), editor(2, shared, notifyShared, notifyPrompt, promptImageControl)];
   sharedControl = sharedTimer(shared, () => editors, promptImageControl);
   grid.append(...editors.map(e => e.card));
-  host.append(heading, help, sharedControl.card, grid);
+  host.append(header, help, sharedControl.card, grid);
   sharedControl.render();
-  requestAnimationFrame(resizeWriting);
+  applyWritingRoute();
 }
-function resizeWriting() { sharedControl?.resize(); editors.forEach(e => e.resize()); }
+function resizeWriting() { if (!document.body.classList.contains("writing-mode")) return; sharedControl?.resize(); editors.forEach(e => e.resize()); }
 window.addEventListener("resize", resizeWriting);

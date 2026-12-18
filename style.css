@@ -42,3 +42,19 @@
 .draft-count{font-size:13px;color:#637087;margin:0 0 10px;text-align:right;font-variant-numeric:tabular-nums}
 .task-prompt-pane .prompt-image-attachment{margin-top:12px}
 @media(max-width:1050px){.task-workspace{grid-template-columns:minmax(0,1fr);gap:16px}.task-splitter{display:none}.task-workspace textarea[data-prompt]{min-height:180px}.task-workspace textarea[data-answer]{min-height:320px}}
+
+/* Admin-only dedicated writing view. Keep the actual editors mounted when leaving. */
+#writingPractice{display:none}
+body.writing-mode #writingPractice:not(.hidden){display:block}
+body.writing-mode .sidebar,body.writing-mode .topbar,body.writing-mode #content>.heading,body.writing-mode #message,body.writing-mode #auth,body.writing-mode #admin,body.writing-mode #student,body.writing-mode #lookup{display:none!important}
+body.writing-mode .shell{display:block}
+body.writing-mode .main{width:100%;max-width:none}
+body.writing-mode #content{max-width:none;width:100%;padding:10px 14px}
+body.writing-mode #writingPractice{padding:6px 0;margin:0;border:0;box-shadow:none;background:transparent}
+.writing-workspace-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.writing-workspace-header h2{margin:0}
+.writing-back,.mobile-writing-link{text-decoration:none;display:inline-block;font-size:13px;white-space:nowrap}
+.mobile-writing-link{display:none}
+@media(max-width:850px){.mobile-writing-link:not(.hidden){display:inline-block}}
+@media(min-width:761px) and (max-width:1050px){body.writing-mode .task-workspace{grid-template-columns:minmax(0,var(--prompt-share)) 24px minmax(0,1fr);gap:0}body.writing-mode .task-splitter{display:grid}body.writing-mode .task-workspace textarea[data-prompt],body.writing-mode .task-workspace textarea[data-answer]{min-height:420px}}
+@media(max-width:560px){body.writing-mode #content{padding:8px}.writing-workspace-header{flex-wrap:wrap}.mobile-writing-link{padding:8px}.top-actions{gap:5px}}
