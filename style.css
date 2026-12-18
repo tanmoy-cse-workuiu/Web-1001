@@ -58,3 +58,13 @@ body.writing-mode #writingPractice{padding:6px 0;margin:0;border:0;box-shadow:no
 @media(max-width:850px){.mobile-writing-link:not(.hidden){display:inline-block}}
 @media(min-width:761px) and (max-width:1050px){body.writing-mode .task-workspace{grid-template-columns:minmax(0,var(--prompt-share)) 24px minmax(0,1fr);gap:0}body.writing-mode .task-splitter{display:grid}body.writing-mode .task-workspace textarea[data-prompt],body.writing-mode .task-workspace textarea[data-answer]{min-height:420px}}
 @media(max-width:560px){body.writing-mode #content{padding:8px}.writing-workspace-header{flex-wrap:wrap}.mobile-writing-link{padding:8px}.top-actions{gap:5px}}
+
+/* Independent prompt scrolling beside the horizontal resize handle. */
+.task-workspace{--prompt-pane-height:clamp(340px,68vh,680px)}
+.task-prompt-pane{height:var(--prompt-pane-height);overflow-y:scroll;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#aeb8c8 #edf1f6;padding-right:8px}
+.task-prompt-pane::-webkit-scrollbar{width:13px}
+.task-prompt-pane::-webkit-scrollbar-track{background:#edf1f6;border-radius:5px}
+.task-prompt-pane::-webkit-scrollbar-thumb{background:#aeb8c8;border:2px solid #edf1f6;border-radius:5px}
+.task-prompt-pane::-webkit-scrollbar-thumb:hover{background:#8696b1}
+.task-splitter{height:var(--prompt-pane-height);align-self:start}
+@media(max-width:760px){.task-workspace{--prompt-pane-height:clamp(220px,48vh,440px)}}
