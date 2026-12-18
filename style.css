@@ -19,3 +19,7 @@
 .writing-stats strong{font-size:clamp(16px,1.9vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:block}
 .writing-status{min-height:20px;margin-bottom:16px}
 @media(max-width:560px){.writing-card{padding:12px}.writing-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared timer panel above the two independent writing groups. */
+.shared-timer{margin-bottom:18px;border-color:#b8c7ef;background:#f9fbff}.shared-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.shared-timer .writing-status{margin-bottom:0}
+@media(max-width:560px){.shared-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.shared-stats>div:first-child{grid-column:1/-1}}

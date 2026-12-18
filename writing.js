@@ -20,6 +20,17 @@ export function createSession() {
       return {state, measured, wpm, remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
   };
 }
+// Both sessions use the exact same start time and duration, but distinct baselines.
+export function createSharedSession() {
+  const sessions = [createSession(), createSession()];
+  return {
+    reset(seconds) { sessions.forEach(s => s.reset(seconds)); },
+    start(seconds, wordCounts, now) { sessions.forEach((s, i) => s.start(seconds, wordCounts[i], now)); },
+    input(index, words, now) { sessions[index].input(words, now); },
+    read(index, now) { return sessions[index].read(now); },
+    running(now) { return sessions[0].read(now).state === "running"; }
+  };
+}
 // Keep only counters, never the writing or prompts.
 const memoryTotals = new Map();
 export function localDay(now) {
@@ -63,7 +74,7 @@ function grow(el) {
   el.style.height = "auto";
   el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + "px";
 }
-function editor(number) {
+function editor(number, shared, notifyShared) {
   const card = document.createElement("article");
   card.className = "writing-card";
   card.innerHTML = `
@@ -97,6 +108,7 @@ function editor(number) {
   const session = createSession();
   const totals = createTotals(number, getStorage());
   let previousWords = 0;
+  let showShared = false;
   let interval = null;
   function refreshTotals() {
     const counts = totals.read(Date.now());
@@ -107,24 +119,28 @@ function editor(number) {
   const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
   function stop() { if (interval !== null) clearInterval(interval); interval = null; }
   function render() {
-    const current = session.read(Date.now()), running = current.state === "running";
+    const now = Date.now(), sharedRunning = shared.running(now);
+    const current = showShared ? shared.read(number - 1, now) : session.read(now), running = current.state === "running";
     clock.textContent = formatTime(current.remaining);
     refreshTotals();
     measured.textContent = current.measured;
     wpm.textContent = current.wpm.toFixed(1);
-    start.disabled = running || !chosen();
-    preset.disabled = minutes.disabled = seconds.disabled = running;
-    const next = !chosen() ? "Enter a duration greater than zero (seconds: 0–59)." : running ? "Timer running." : current.state === "finished" ? "Time is up. Timed word count is final." : "Ready to start.";
+    start.disabled = sharedRunning || (running && !showShared) || !chosen();
+    reset.disabled = sharedRunning;
+    preset.disabled = minutes.disabled = seconds.disabled = sharedRunning || (running && !showShared);
+    const next = showShared && running ? "Shared timer running." : showShared && current.state === "finished" ? "Shared timer finished. Timed word count is final." : !chosen() ? "Enter a duration greater than zero (seconds: 0–59)." : running ? "Timer running." : current.state === "finished" ? "Time is up. Timed word count is final." : "Ready to start.";
     if (status.textContent !== next) status.textContent = next;
-    if (!running) stop();
+    if (!running || showShared) stop();
+    notifyShared();
   }
-  function resetTimer() { stop(); session.reset(chosen()); render(); }
+  function resetTimer() { if (shared.running(Date.now())) return; showShared = false; stop(); session.reset(chosen()); render(); }
   function durationChanged() { custom.classList.toggle("hidden", preset.value !== "custom"); resetTimer(); }
   preset.addEventListener("change", durationChanged);
   minutes.addEventListener("input", durationChanged);
   seconds.addEventListener("input", durationChanged);
   start.addEventListener("click", () => {
-    if (!chosen() || session.read(Date.now()).state === "running") return;
+    if (shared.running(Date.now()) || !chosen() || session.read(Date.now()).state === "running") return;
+    showShared = false;
     session.start(chosen(), countWords(answer.value), Date.now());
     stop(); interval = setInterval(render, 100);
     render(); answer.focus();
@@ -135,19 +151,92 @@ function editor(number) {
     const words = countWords(answer.value), now = Date.now();
     totals.add(Math.max(0, words - previousWords), now);
     previousWords = words;
-    session.input(words, now); grow(answer); render();
+    if (shared.running(now)) shared.input(number - 1, words, now);
+    else session.input(words, now);
+    grow(answer); render();
   });
   refreshTotals();
   const resize = () => { grow(prompt); grow(answer); };
-  return {card, resize, dispose() { stop(); clearInterval(dailyRefresh); window.removeEventListener('storage', refreshTotals); }};
+  return {
+    card, resize, render,
+    wordCount: () => countWords(answer.value),
+    independentRunning: now => session.read(now).state === "running",
+    showShared: enabled => { showShared = enabled; render(); },
+    dispose() { stop(); clearInterval(dailyRefresh); window.removeEventListener("storage", refreshTotals); }
+  };
 }
-let editors = [];
+function sharedTimer(shared, getEditors) {
+  const card = document.createElement("article");
+  card.className = "writing-card shared-timer";
+  card.innerHTML = `
+    <h3>Shared timer — both writing boxes</h3>
+    <div class="writing-controls">
+      <label>Shared duration
+        <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
+      </label>
+      <div data-custom class="writing-custom hidden">
+        <label>Minutes<input data-minutes type="number" min="0" max="9999" step="1" value="1"></label>
+        <label>Seconds<input data-seconds type="number" min="0" max="59" step="1" value="0"></label>
+      </div>
+    </div>
+    <div class="writing-stats shared-stats">
+      <div><span>Shared time remaining</span><strong data-clock role="timer">02:00</strong></div>
+      <div><span>Writing box 1 — words</span><strong data-first>0</strong></div>
+      <div><span>Writing box 2 — words</span><strong data-second>0</strong></div>
+    </div>
+    <div class="actions writing-actions"><button type="button" class="primary" data-start>Start both timers</button><button type="button" class="ghost" data-reset>Reset shared timer</button></div>
+    <p class="muted writing-status" data-status role="status">Ready to start both boxes.</p>`;
+  const get = name => card.querySelector("[data-" + name + "]");
+  const preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
+  const start = get("start"), reset = get("reset"), clock = get("clock"), first = get("first"), second = get("second"), status = get("status");
+  const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
+  let interval = null;
+  function stop() { if (interval !== null) clearInterval(interval); interval = null; }
+  function render() {
+    const now = Date.now(), a = shared.read(0, now), b = shared.read(1, now), running = a.state === "running";
+    const independent = getEditors().some(e => e.independentRunning(now));
+    clock.textContent = formatTime(a.remaining);
+    first.textContent = a.measured;
+    second.textContent = b.measured;
+    start.disabled = running || independent || !chosen();
+    preset.disabled = minutes.disabled = seconds.disabled = running;
+    const next = running ? "Shared timer running. Switch between writing boxes freely." : independent ? "Reset or finish the individual timer before starting both." : !chosen() ? "Enter a duration greater than zero (seconds: 0–59)." : a.state === "finished" ? "Time is up. Both timed counts are final." : "Ready to start both boxes.";
+    if (status.textContent !== next) status.textContent = next;
+  }
+  function resetTimer() {
+    stop(); shared.reset(chosen());
+    getEditors().forEach(e => e.showShared(false));
+    render();
+  }
+  function durationChanged() { custom.classList.toggle("hidden", preset.value !== "custom"); resetTimer(); }
+  preset.addEventListener("change", durationChanged);
+  minutes.addEventListener("input", durationChanged);
+  seconds.addEventListener("input", durationChanged);
+  reset.addEventListener("click", resetTimer);
+  start.addEventListener("click", () => {
+    const now = Date.now(), editors = getEditors();
+    if (!chosen() || shared.running(now) || editors.some(e => e.independentRunning(now))) return;
+    shared.start(chosen(), editors.map(e => e.wordCount()), now);
+    editors.forEach(e => e.showShared(true));
+    stop();
+    interval = setInterval(() => {
+      editors.forEach(e => e.render());
+      render();
+      if (!shared.running(Date.now())) stop();
+    }, 100);
+    render();
+  });
+  return {card, render, dispose: stop};
+}
+let editors = [], sharedControl = null;
 export function setWritingAccess(allowed) {
   const host = document.getElementById("writingPractice");
   const link = document.getElementById("writingNav");
   link.classList.toggle("hidden", !allowed);
   host.classList.toggle("hidden", !allowed);
   if (!allowed) {
+    sharedControl?.dispose();
+    sharedControl = null;
     editors.forEach(e => e.dispose());
     editors = [];
     host.replaceChildren();
@@ -158,12 +247,16 @@ export function setWritingAccess(allowed) {
   heading.textContent = "Timed writing practice";
   const help = document.createElement("p");
   help.className = "muted";
-  help.textContent = "Use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Daily and all-time counts include added words even outside timers and are saved in this browser; drafts stay on this page only.";
+  help.textContent = "Use the shared timer for both boxes, or use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Daily and all-time counts include added words even outside timers and are saved in this browser; drafts stay on this page only.";
   const grid = document.createElement("div");
   grid.className = "writing-grid";
-  editors = [editor(1), editor(2)];
+  const shared = createSharedSession();
+  const notifyShared = () => sharedControl?.render();
+  editors = [editor(1, shared, notifyShared), editor(2, shared, notifyShared)];
+  sharedControl = sharedTimer(shared, () => editors);
   grid.append(...editors.map(e => e.card));
-  host.append(heading, help, grid);
+  host.append(heading, help, sharedControl.card, grid);
+  sharedControl.render();
   requestAnimationFrame(() => editors.forEach(e => e.resize()));
 }
 window.addEventListener("resize", () => editors.forEach(e => e.resize()));
