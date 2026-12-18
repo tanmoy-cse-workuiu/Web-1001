@@ -23,3 +23,6 @@
 /* Shared timer panel above the two independent writing groups. */
 .shared-timer{margin-bottom:18px;border-color:#b8c7ef;background:#f9fbff}.shared-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.shared-timer .writing-status{margin-bottom:0}
 @media(max-width:560px){.shared-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.shared-stats>div:first-child{grid-column:1/-1}}
+
+/* Task 1 image prompt: shared local preview, no cropping. */
+.prompt-image-attachment{margin:0 0 16px}.prompt-image-attachment label{margin-bottom:5px}.image-hint{margin:5px 0 10px}.image-hint:empty{display:none}.prompt-image-preview{margin:10px 0;padding:12px;background:#fff;border:1px solid #dfe5ef;border-radius:8px}.prompt-image-preview img{display:block;max-width:100%;height:auto;margin:0 auto}.prompt-image-preview figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#455572;overflow-wrap:anywhere}.prompt-image-preview figcaption span{min-width:0;flex:1}

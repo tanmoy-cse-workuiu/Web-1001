@@ -74,7 +74,92 @@ function grow(el) {
   el.style.height = "auto";
   el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + "px";
 }
-function editor(number, shared, notifyShared, notifyPrompt) {
+// The same optional Task 1 image is shown in both prompt locations.
+export function isPromptImage(file) {
+  if (!file || !Number.isFinite(file.size) || file.size <= 0 || file.size > 20 * 1024 * 1024) return false;
+  return /^(image\/(jpeg|png|gif|webp|bmp|avif|x-ms-bmp|x-icon|vnd.microsoft.icon))$/i.test(file.type)
+    || (!file.type && /\.(jpe?g|png|gif|webp|bmp|avif|ico)$/i.test(file.name || ""));
+}
+function createPromptImage() {
+  let image = null, request = 0, disposed = false, pendingUrl = "";
+  const views = [];
+  function render(message = "") {
+    views.forEach(view => {
+      view.preview.classList.toggle("hidden", !image);
+      if (image) {
+        if (view.img.getAttribute("src") !== image.url) view.img.src = image.url;
+        view.caption.textContent = image.name;
+      } else {
+        view.img.removeAttribute("src");
+        view.caption.textContent = "";
+      }
+      view.status.textContent = message;
+    });
+  }
+  function releasePending() { if (pendingUrl) URL.revokeObjectURL(pendingUrl); pendingUrl = ""; }
+  function clear() {
+    request++;
+    releasePending();
+    if (image) URL.revokeObjectURL(image.url);
+    image = null;
+    render();
+  }
+  async function choose(file) {
+    if (disposed || !file) return;
+    if (!isPromptImage(file)) { render("Choose a JPG, PNG, GIF, WebP, BMP, AVIF or ICO image up to 20 MB."); return; }
+    const version = ++request;
+    releasePending();
+    let url;
+    try {
+      url = URL.createObjectURL(file);
+      pendingUrl = url;
+      const probe = new Image();
+      probe.src = url;
+      await probe.decode();
+      if (disposed || version !== request) return;
+      pendingUrl = "";
+      if (image) URL.revokeObjectURL(image.url);
+      image = {url, name: file.name || "Pasted image"};
+      render();
+    } catch {
+      if (disposed || version !== request) return;
+      releasePending();
+      render("This image could not be opened. Try another supported image.");
+    }
+  }
+  function mount(container, prompt) {
+    container.innerHTML = `
+      <label>Task 1 image (optional)
+        <input type="file" data-image-file accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/avif,image/x-icon,image/vnd.microsoft.icon,.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.ico">
+      </label>
+      <p class="muted image-hint">Choose an image or paste one into the prompt above (up to 20 MB).</p>
+      <figure data-image-preview class="prompt-image-preview hidden">
+        <img data-image-view alt="Task 1 prompt attachment">
+        <figcaption><span data-image-name></span><button type="button" class="ghost" data-image-remove>Remove image</button></figcaption>
+      </figure>
+      <p data-image-status class="muted image-hint" role="status"></p>`;
+    const get = name => container.querySelector("[data-image-" + name + "]");
+    const input = get("file"), preview = get("preview"), img = get("view"), caption = get("name"), status = get("status");
+    views.push({preview, img, caption, status});
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      input.value = "";
+      if (file) void choose(file);
+    });
+    get("remove").addEventListener("click", clear);
+    prompt.addEventListener("paste", event => {
+      const clipboard = event.clipboardData;
+      const item = Array.from(clipboard?.items || []).find(i => i.kind === "file" && i.type.startsWith("image/"));
+      const file = item?.getAsFile() || Array.from(clipboard?.files || []).find(f => f.type.startsWith("image/"));
+      if (!file) return;
+      if (!clipboard?.getData("text/plain")) event.preventDefault();
+      void choose(file);
+    });
+    render();
+  }
+  return {mount, dispose() { disposed = true; clear(); views.length = 0; }};
+}
+function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
   const card = document.createElement("article");
   card.className = "writing-card";
   card.innerHTML = `
@@ -99,12 +184,14 @@ function editor(number, shared, notifyShared, notifyPrompt) {
     <label>Prompt / question (optional)
       <textarea data-prompt rows="2" placeholder="Type or paste a question here"></textarea>
     </label>
+    ${number === 1 ? '<div data-task-image class="prompt-image-attachment"></div>' : ""}
     <label>Your writing
       <textarea data-answer rows="6" placeholder="Start writing here…"></textarea>
     </label>`;
   const get = name => card.querySelector("[data-" + name + "]");
   const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
+  if (number === 1) promptImage.mount(get("task-image"), prompt);
   const session = createSession();
   const totals = createTotals(number, getStorage());
   let previousWords = 0;
@@ -174,7 +261,7 @@ function editor(number, shared, notifyShared, notifyPrompt) {
     dispose() { stop(); clearInterval(dailyRefresh); window.removeEventListener("storage", refreshTotals); }
   };
 }
-function sharedTimer(shared, getEditors) {
+function sharedTimer(shared, getEditors, promptImage) {
   const card = document.createElement("article");
   card.className = "writing-card shared-timer";
   card.innerHTML = `
@@ -182,6 +269,7 @@ function sharedTimer(shared, getEditors) {
     <label>Task 1 prompt / question (optional)
       <textarea data-task-one rows="2" placeholder="Type or paste the Task 1 prompt"></textarea>
     </label>
+    <div data-task-image class="prompt-image-attachment"></div>
     <label>Task 2 prompt / question (optional)
       <textarea data-task-two rows="2" placeholder="Type or paste the Task 2 prompt"></textarea>
     </label>
@@ -205,6 +293,7 @@ function sharedTimer(shared, getEditors) {
   const preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), first = get("first"), second = get("second"), status = get("status");
   const taskPrompts = [get("task-one"), get("task-two")];
+  promptImage.mount(get("task-image"), taskPrompts[0]);
   taskPrompts.forEach((prompt, i) => prompt.addEventListener("input", () => { grow(prompt); getEditors()[i]?.setPrompt(prompt.value); }));
   const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
   let interval = null;
@@ -257,7 +346,7 @@ function sharedTimer(shared, getEditors) {
     setPrompt(index, value) { const prompt = taskPrompts[index]; if (prompt.value !== value) prompt.value = value; grow(prompt); }
   };
 }
-let editors = [], sharedControl = null;
+let editors = [], sharedControl = null, promptImageControl = null;
 export function setWritingAccess(allowed) {
   const host = document.getElementById("writingPractice");
   const link = document.getElementById("writingNav");
@@ -266,6 +355,8 @@ export function setWritingAccess(allowed) {
   if (!allowed) {
     sharedControl?.dispose();
     sharedControl = null;
+    promptImageControl?.dispose();
+    promptImageControl = null;
     editors.forEach(e => e.dispose());
     editors = [];
     host.replaceChildren();
@@ -282,8 +373,9 @@ export function setWritingAccess(allowed) {
   const shared = createSharedSession();
   const notifyShared = () => sharedControl?.render();
   const notifyPrompt = (index, value) => sharedControl?.setPrompt(index, value);
-  editors = [editor(1, shared, notifyShared, notifyPrompt), editor(2, shared, notifyShared, notifyPrompt)];
-  sharedControl = sharedTimer(shared, () => editors);
+  promptImageControl = createPromptImage();
+  editors = [editor(1, shared, notifyShared, notifyPrompt, promptImageControl), editor(2, shared, notifyShared, notifyPrompt, promptImageControl)];
+  sharedControl = sharedTimer(shared, () => editors, promptImageControl);
   grid.append(...editors.map(e => e.card));
   host.append(heading, help, sharedControl.card, grid);
   sharedControl.render();
