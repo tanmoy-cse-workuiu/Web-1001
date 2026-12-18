@@ -159,6 +159,41 @@ function createPromptImage() {
   }
   return {mount, dispose() { disposed = true; clear(); views.length = 0; }};
 }
+// An adjustable divider gives more space to either the prompt or answer.
+export function clampPromptShare(value) { return Math.min(70, Math.max(30, value)); }
+function bindWorkspaceSplitter(workspace, splitter, resize) {
+  let share = 48, activePointer = null;
+  function apply(value) {
+    share = clampPromptShare(value);
+    workspace.style.setProperty("--prompt-share", share + "%");
+    splitter.setAttribute("aria-valuenow", String(Math.round(share)));
+    resize();
+  }
+  function move(event) {
+    const rect = workspace.getBoundingClientRect();
+    if (rect.width > 0) apply((event.clientX - rect.left) / rect.width * 100);
+  }
+  splitter.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    activePointer = event.pointerId;
+    splitter.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  splitter.addEventListener("pointermove", event => { if (activePointer === event.pointerId) move(event); });
+  function finish(event) {
+    if (activePointer !== event.pointerId) return;
+    activePointer = null;
+    if (splitter.hasPointerCapture(event.pointerId)) splitter.releasePointerCapture(event.pointerId);
+  }
+  splitter.addEventListener("pointerup", finish);
+  splitter.addEventListener("pointercancel", finish);
+  splitter.addEventListener("lostpointercapture", () => { activePointer = null; });
+  splitter.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    apply(event.key === "Home" ? 30 : event.key === "End" ? 70 : share + (event.key === "ArrowLeft" ? -3 : 3));
+  });
+}
 function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
   const card = document.createElement("article");
   card.className = "writing-card";
@@ -181,17 +216,26 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
     </div>
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start timer</button><button type="button" class="ghost" data-reset>Reset timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start.</p>
-    <label>Prompt / question (optional)
-      <textarea data-prompt rows="2" placeholder="Type or paste a question here"></textarea>
-    </label>
-    ${number === 1 ? '<div data-task-image class="prompt-image-attachment"></div>' : ""}
-    <label>Your writing
-      <textarea data-answer rows="6" placeholder="Start writing here…"></textarea>
-    </label>`;
+    <div class="task-workspace" data-workspace>
+      <div class="task-prompt-pane">
+        <label>Task ${number} prompt / question (optional)
+          <textarea data-prompt rows="12" placeholder="Type or paste the task question here…"></textarea>
+        </label>
+        ${number === 1 ? '<div data-task-image class="prompt-image-attachment"></div>' : ""}
+      </div>
+      <div class="task-splitter" data-splitter role="separator" aria-label="Adjust prompt and answer width" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="48" tabindex="0"><span aria-hidden="true">↔</span></div>
+      <div class="task-answer-pane">
+        <label>Task ${number} answer
+          <textarea data-answer rows="12" placeholder="Start writing your Task ${number} answer here…"></textarea>
+        </label>
+        <p class="draft-count">Current answer word count: <strong data-draft-count>0</strong></p>
+      </div>
+    </div>`;
   const get = name => card.querySelector("[data-" + name + "]");
   const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
   if (number === 1) promptImage.mount(get("task-image"), prompt);
+  const draftCount = get("draft-count");
   const session = createSession();
   const totals = createTotals(number, getStorage());
   let previousWords = 0;
@@ -212,6 +256,7 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
     refreshTotals();
     measured.textContent = current.measured;
     wpm.textContent = current.wpm.toFixed(1);
+    draftCount.textContent = countWords(answer.value).toLocaleString();
     start.disabled = sharedRunning || (running && !showShared) || !chosen();
     reset.disabled = sharedRunning;
     preset.disabled = minutes.disabled = seconds.disabled = sharedRunning || (running && !showShared);
@@ -252,6 +297,7 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
   });
   refreshTotals();
   const resize = () => { grow(prompt); grow(answer); };
+  bindWorkspaceSplitter(get("workspace"), get("splitter"), resize);
   return {
     card, resize, render,
     wordCount: () => countWords(answer.value),

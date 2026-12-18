@@ -26,3 +26,19 @@
 
 /* Task 1 image prompt: shared local preview, no cropping. */
 .prompt-image-attachment{margin:0 0 16px}.prompt-image-attachment label{margin-bottom:5px}.image-hint{margin:5px 0 10px}.image-hint:empty{display:none}.prompt-image-preview{margin:10px 0;padding:12px;background:#fff;border:1px solid #dfe5ef;border-radius:8px}.prompt-image-preview img{display:block;max-width:100%;height:auto;margin:0 auto}.prompt-image-preview figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#455572;overflow-wrap:anywhere}.prompt-image-preview figcaption span{min-width:0;flex:1}
+
+/* Exam-style task workspaces: independent prompt and answer panes. */
+.task-workspace{--prompt-share:48%;display:grid;grid-template-columns:minmax(0,var(--prompt-share)) 24px minmax(0,1fr);align-items:start;border-top:1px solid #e0e6f0;padding-top:20px}
+.task-prompt-pane,.task-answer-pane{min-width:0}
+.task-prompt-pane label,.task-answer-pane label{font-size:14px;color:#24334f;gap:10px}
+.task-workspace textarea[data-prompt],.task-workspace textarea[data-answer]{font-size:17px;line-height:1.7;padding:18px;min-height:420px;border-radius:10px}
+.task-workspace textarea[data-prompt]{background:#f7f9fc;border-color:#dfe5ef}
+.task-workspace textarea[data-answer]{background:#fff;border-color:#b9c6db}
+.task-answer-pane label{margin-bottom:8px}
+.task-splitter{align-self:stretch;min-width:0;position:relative;display:grid;place-items:center;cursor:col-resize;touch-action:none;outline:none}
+.task-splitter::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:#dce4f0}
+.task-splitter span{position:relative;background:#fff;border:1px solid #b9c6db;color:#4667d7;border-radius:6px;padding:2px 3px;line-height:1.2;font-size:16px;user-select:none}
+.task-splitter:hover span,.task-splitter:focus-visible span{background:#4667d7;color:#fff}
+.draft-count{font-size:13px;color:#637087;margin:0 0 10px;text-align:right;font-variant-numeric:tabular-nums}
+.task-prompt-pane .prompt-image-attachment{margin-top:12px}
+@media(max-width:1050px){.task-workspace{grid-template-columns:minmax(0,1fr);gap:16px}.task-splitter{display:none}.task-workspace textarea[data-prompt]{min-height:180px}.task-workspace textarea[data-answer]{min-height:320px}}
