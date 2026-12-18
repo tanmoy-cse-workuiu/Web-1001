@@ -1,4 +1,4 @@
-// Admin-only, browser-local writing practice. No database or storage access.
+// Admin-only, browser-local writing practice. Only aggregate counts are stored.
 export function countWords(text) {
   return (text.trim().match(/\S+/gu) || []).length;
 }
@@ -20,6 +20,42 @@ export function createSession() {
       return {state, measured, wpm, remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
   };
 }
+// Keep only counters, never the writing or prompts.
+const memoryTotals = new Map();
+export function localDay(now) {
+  const d = new Date(now);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+export function createTotals(number, storage) {
+  const key = "classroom.writing.totals.v1." + number;
+  const natural = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  function load() {
+    try {
+      const raw = storage?.getItem(key);
+      if (raw) {
+        const value = JSON.parse(raw);
+        const stored = {day: typeof value.day === "string" ? value.day : "", today: natural(value.today), allTime: natural(value.allTime)};
+        const local = memoryTotals.get(key);
+        if (!local || stored.allTime >= local.allTime) return stored;
+      }
+    } catch {}
+    return memoryTotals.get(key) || {day: "", today: 0, allTime: 0};
+  }
+  return {
+    read(now) {
+      const value = load();
+      return {today: value.day === localDay(now) ? value.today : 0, allTime: value.allTime};
+    },
+    add(amount, now) {
+      if (!Number.isSafeInteger(amount) || amount <= 0) return;
+      const previous = this.read(now);
+      const value = {day: localDay(now), today: previous.today + amount, allTime: previous.allTime + amount};
+      memoryTotals.set(key, value);
+      try { storage?.setItem(key, JSON.stringify(value)); } catch {}
+    }
+  };
+}
+function getStorage() { try { return window.localStorage; } catch { return null; } }
 function formatTime(seconds) {
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 }
@@ -43,9 +79,9 @@ function editor(number) {
     </div>
     <div class="writing-stats">
       <div><span>Time remaining</span><strong data-clock role="timer">02:00</strong></div>
-      <div><span>Total words</span><strong data-total>0</strong></div>
       <div><span>Words added in timer</span><strong data-measured>0</strong></div>
       <div><span>Words per minute (WPM)</span><strong data-wpm>0.0</strong></div>
+      <div><span>Total words today / all time</span><strong data-total>0 / 0</strong></div>
     </div>
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start timer</button><button type="button" class="ghost" data-reset>Reset timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start.</p>
@@ -59,13 +95,21 @@ function editor(number) {
   const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
   const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
   const session = createSession();
+  const totals = createTotals(number, getStorage());
+  let previousWords = 0;
   let interval = null;
+  function refreshTotals() {
+    const counts = totals.read(Date.now());
+    total.textContent = counts.today.toLocaleString() + " / " + counts.allTime.toLocaleString();
+  }
+  const dailyRefresh = setInterval(refreshTotals, 15000);
+  window.addEventListener("storage", refreshTotals);
   const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
   function stop() { if (interval !== null) clearInterval(interval); interval = null; }
   function render() {
     const current = session.read(Date.now()), running = current.state === "running";
     clock.textContent = formatTime(current.remaining);
-    total.textContent = countWords(answer.value);
+    refreshTotals();
     measured.textContent = current.measured;
     wpm.textContent = current.wpm.toFixed(1);
     start.disabled = running || !chosen();
@@ -87,9 +131,15 @@ function editor(number) {
   });
   reset.addEventListener("click", resetTimer);
   prompt.addEventListener("input", () => grow(prompt));
-  answer.addEventListener("input", () => { session.input(countWords(answer.value), Date.now()); grow(answer); render(); });
+  answer.addEventListener("input", () => {
+    const words = countWords(answer.value), now = Date.now();
+    totals.add(Math.max(0, words - previousWords), now);
+    previousWords = words;
+    session.input(words, now); grow(answer); render();
+  });
+  refreshTotals();
   const resize = () => { grow(prompt); grow(answer); };
-  return {card, resize, dispose: stop};
+  return {card, resize, dispose() { stop(); clearInterval(dailyRefresh); window.removeEventListener('storage', refreshTotals); }};
 }
 let editors = [];
 export function setWritingAccess(allowed) {
@@ -108,7 +158,7 @@ export function setWritingAccess(allowed) {
   heading.textContent = "Timed writing practice";
   const help = document.createElement("p");
   help.className = "muted";
-  help.textContent = "Use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Drafts stay on this page only.";
+  help.textContent = "Use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Daily and all-time counts include added words even outside timers and are saved in this browser; drafts stay on this page only.";
   const grid = document.createElement("div");
   grid.className = "writing-grid";
   editors = [editor(1), editor(2)];
