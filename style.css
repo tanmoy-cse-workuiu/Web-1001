@@ -4,7 +4,7 @@
 
 /* Independent admin writing sessions */
 #writingPractice{scroll-margin-top:20px}
-.writing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.writing-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .writing-card{border:1px solid #e0e6f0;border-radius:12px;padding:18px;min-width:0}
 .writing-card h3{font-size:17px;margin:0 0 18px}
 .writing-card label{font-size:13px;font-weight:650;color:#455572}
@@ -18,5 +18,4 @@
 .writing-stats span{display:block;font-size:11px;color:#637087;line-height:1.4;min-height:32px}
 .writing-stats strong{font-size:clamp(16px,1.9vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:block}
 .writing-status{min-height:20px;margin-bottom:16px}
-@media(max-width:1100px){.writing-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.writing-card{padding:12px}}
