@@ -13,7 +13,11 @@ export function createSession() {
     start(seconds, words, now) { duration = seconds; deadline = now + seconds * 1000; baseline = words; measured = 0; state = "running"; },
     tick(now) { if (state === "running" && now >= deadline) state = "finished"; },
     input(words, now) { this.tick(now); if (state === "running") measured = Math.max(0, words - baseline); },
-    read(now) { this.tick(now); return {state, measured, remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
+    read(now) {
+      this.tick(now);
+      const elapsedMs = state === "ready" ? 0 : state === "finished" ? duration * 1000 : Math.max(0, Math.min(duration * 1000, now - (deadline - duration * 1000)));
+      const wpm = elapsedMs > 0 ? measured * 60000 / elapsedMs : 0;
+      return {state, measured, wpm, remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
   };
 }
 function formatTime(seconds) {
@@ -41,6 +45,7 @@ function editor(number) {
       <div><span>Time remaining</span><strong data-clock role="timer">02:00</strong></div>
       <div><span>Total words</span><strong data-total>0</strong></div>
       <div><span>Words added in timer</span><strong data-measured>0</strong></div>
+      <div><span>Words per minute (WPM)</span><strong data-wpm>0.0</strong></div>
     </div>
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start timer</button><button type="button" class="ghost" data-reset>Reset timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start.</p>
@@ -52,7 +57,7 @@ function editor(number) {
     </label>`;
   const get = name => card.querySelector("[data-" + name + "]");
   const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
-  const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), status = get("status");
+  const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
   const session = createSession();
   let interval = null;
   const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
@@ -62,6 +67,7 @@ function editor(number) {
     clock.textContent = formatTime(current.remaining);
     total.textContent = countWords(answer.value);
     measured.textContent = current.measured;
+    wpm.textContent = current.wpm.toFixed(1);
     start.disabled = running || !chosen();
     preset.disabled = minutes.disabled = seconds.disabled = running;
     const next = !chosen() ? "Enter a duration greater than zero (seconds: 0–59)." : running ? "Timer running." : current.state === "finished" ? "Time is up. Timed word count is final." : "Ready to start.";
@@ -102,7 +108,7 @@ export function setWritingAccess(allowed) {
   heading.textContent = "Timed writing practice";
   const help = document.createElement("p");
   help.className = "muted";
-  help.textContent = "Use either box independently. Start a timer to count new words added during that period. Reset keeps your writing; prompts are never counted. Drafts stay on this page only.";
+  help.textContent = "Use either box independently. Start a timer to count new words added and average words per minute during that period. Reset keeps your writing; prompts are never counted. Drafts stay on this page only.";
   const grid = document.createElement("div");
   grid.className = "writing-grid";
   editors = [editor(1), editor(2)];

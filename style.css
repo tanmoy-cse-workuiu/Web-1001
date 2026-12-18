@@ -13,9 +13,9 @@
 .writing-card textarea:focus{border-color:#7f98ee;box-shadow:0 0 0 3px #5075e71a}
 .writing-controls,.writing-custom{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .writing-controls>label{flex:1;min-width:135px}.writing-custom{flex:1}.writing-custom label{flex:1;min-width:82px}
-.writing-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.writing-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .writing-stats>div{background:#f6f8fc;border-radius:8px;padding:11px 9px;min-width:0}
 .writing-stats span{display:block;font-size:11px;color:#637087;line-height:1.4;min-height:32px}
 .writing-stats strong{font-size:clamp(16px,1.9vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:block}
 .writing-status{min-height:20px;margin-bottom:16px}
-@media(max-width:560px){.writing-card{padding:12px}}
+@media(max-width:560px){.writing-card{padding:12px}.writing-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
