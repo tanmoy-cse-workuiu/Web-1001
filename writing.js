@@ -74,7 +74,7 @@ function grow(el) {
   el.style.height = "auto";
   el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + "px";
 }
-function editor(number, shared, notifyShared) {
+function editor(number, shared, notifyShared, notifyPrompt) {
   const card = document.createElement("article");
   card.className = "writing-card";
   card.innerHTML = `
@@ -146,7 +146,7 @@ function editor(number, shared, notifyShared) {
     render(); answer.focus();
   });
   reset.addEventListener("click", resetTimer);
-  prompt.addEventListener("input", () => grow(prompt));
+  prompt.addEventListener("input", () => { grow(prompt); notifyPrompt(number - 1, prompt.value); });
   answer.addEventListener("input", () => {
     const words = countWords(answer.value), now = Date.now();
     totals.add(Math.max(0, words - previousWords), now);
@@ -160,6 +160,7 @@ function editor(number, shared, notifyShared) {
   return {
     card, resize, render,
     wordCount: () => countWords(answer.value),
+    setPrompt(value) { if (prompt.value !== value) prompt.value = value; grow(prompt); },
     independentRunning: now => session.read(now).state === "running",
     showShared: enabled => { showShared = enabled; render(); },
     dispose() { stop(); clearInterval(dailyRefresh); window.removeEventListener("storage", refreshTotals); }
@@ -170,6 +171,12 @@ function sharedTimer(shared, getEditors) {
   card.className = "writing-card shared-timer";
   card.innerHTML = `
     <h3>Shared timer — both writing boxes</h3>
+    <label>Task 1 prompt / question (optional)
+      <textarea data-task-one rows="2" placeholder="Type or paste the Task 1 prompt"></textarea>
+    </label>
+    <label>Task 2 prompt / question (optional)
+      <textarea data-task-two rows="2" placeholder="Type or paste the Task 2 prompt"></textarea>
+    </label>
     <div class="writing-controls">
       <label>Shared duration
         <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
@@ -189,6 +196,8 @@ function sharedTimer(shared, getEditors) {
   const get = name => card.querySelector("[data-" + name + "]");
   const preset = get("duration"), minutes = get("minutes"), seconds = get("seconds"), custom = get("custom");
   const start = get("start"), reset = get("reset"), clock = get("clock"), first = get("first"), second = get("second"), status = get("status");
+  const taskPrompts = [get("task-one"), get("task-two")];
+  taskPrompts.forEach((prompt, i) => prompt.addEventListener("input", () => { grow(prompt); getEditors()[i]?.setPrompt(prompt.value); }));
   const chosen = () => preset.value === "custom" ? durationSeconds(Number(minutes.value), Number(seconds.value)) : Number(preset.value);
   let interval = null;
   function stop() { if (interval !== null) clearInterval(interval); interval = null; }
@@ -226,7 +235,11 @@ function sharedTimer(shared, getEditors) {
     }, 100);
     render();
   });
-  return {card, render, dispose: stop};
+  return {
+    card, render, dispose: stop,
+    resize: () => taskPrompts.forEach(grow),
+    setPrompt(index, value) { const prompt = taskPrompts[index]; if (prompt.value !== value) prompt.value = value; grow(prompt); }
+  };
 }
 let editors = [], sharedControl = null;
 export function setWritingAccess(allowed) {
@@ -242,7 +255,7 @@ export function setWritingAccess(allowed) {
     host.replaceChildren();
     return;
   }
-  if (editors.length) { requestAnimationFrame(() => editors.forEach(e => e.resize())); return; }
+  if (editors.length) { requestAnimationFrame(resizeWriting); return; }
   const heading = document.createElement("h2");
   heading.textContent = "Timed writing practice";
   const help = document.createElement("p");
@@ -252,11 +265,13 @@ export function setWritingAccess(allowed) {
   grid.className = "writing-grid";
   const shared = createSharedSession();
   const notifyShared = () => sharedControl?.render();
-  editors = [editor(1, shared, notifyShared), editor(2, shared, notifyShared)];
+  const notifyPrompt = (index, value) => sharedControl?.setPrompt(index, value);
+  editors = [editor(1, shared, notifyShared, notifyPrompt), editor(2, shared, notifyShared, notifyPrompt)];
   sharedControl = sharedTimer(shared, () => editors);
   grid.append(...editors.map(e => e.card));
   host.append(heading, help, sharedControl.card, grid);
   sharedControl.render();
-  requestAnimationFrame(() => editors.forEach(e => e.resize()));
+  requestAnimationFrame(resizeWriting);
 }
-window.addEventListener("resize", () => editors.forEach(e => e.resize()));
+function resizeWriting() { sharedControl?.resize(); editors.forEach(e => e.resize()); }
+window.addEventListener("resize", resizeWriting);
