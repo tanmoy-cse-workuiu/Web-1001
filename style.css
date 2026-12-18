@@ -75,3 +75,11 @@ body.writing-mode .task-workspace textarea[data-answer]{min-height:calc(var(--pr
 .task-workspace textarea[data-answer]::-webkit-scrollbar-track{background:#edf1f6;border-radius:5px}
 .task-workspace textarea[data-answer]::-webkit-scrollbar-thumb{background:#aeb8c8;border:2px solid #edf1f6;border-radius:5px}
 .task-workspace textarea[data-answer]::-webkit-scrollbar-thumb:hover{background:#8696b1}
+
+/* Count-up clock directly above each task workspace. */
+.elapsed-clock{display:flex;align-items:center;justify-content:center;gap:8px;color:#24334f;font-variant-numeric:tabular-nums;padding:9px 0 14px}
+.elapsed-clock strong{font-size:22px;font-weight:750;letter-spacing:.4px}
+.elapsed-clock-label{font-size:13px;color:#65748d}
+.elapsed-clock-icon{width:20px;height:20px;background:#24334f;border-radius:50%;position:relative;flex-shrink:0}
+.elapsed-clock-icon::before{content:"";position:absolute;left:9px;top:4px;width:2px;height:7px;background:white;border-radius:2px}
+.elapsed-clock-icon::after{content:"";position:absolute;left:9px;top:9px;width:6px;height:2px;background:white;border-radius:2px;transform-origin:1px 1px;transform:rotate(38deg)}

@@ -17,7 +17,7 @@ export function createSession() {
       this.tick(now);
       const elapsedMs = state === "ready" ? 0 : state === "finished" ? duration * 1000 : Math.max(0, Math.min(duration * 1000, now - (deadline - duration * 1000)));
       const wpm = elapsedMs > 0 ? measured * 60000 / elapsedMs : 0;
-      return {state, measured, wpm, remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
+      return {state, measured, wpm, elapsed: Math.floor(elapsedMs / 1000), remaining: state === "ready" ? duration : state === "finished" ? 0 : Math.ceil((deadline - now) / 1000)}; }
   };
 }
 // Both sessions use the exact same start time and duration, but distinct baselines.
@@ -67,6 +67,10 @@ export function createTotals(number, storage) {
   };
 }
 function getStorage() { try { return window.localStorage; } catch { return null; } }
+export function formatElapsed(seconds) {
+  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
+  return [hours, minutes, seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
+}
 function formatTime(seconds) {
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 }
@@ -216,6 +220,7 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
     </div>
     <div class="actions writing-actions"><button type="button" class="primary" data-start>Start timer</button><button type="button" class="ghost" data-reset>Reset timer</button></div>
     <p class="muted writing-status" data-status role="status">Ready to start.</p>
+    <div class="elapsed-clock" aria-label="Elapsed writing time"><span class="elapsed-clock-icon" aria-hidden="true"></span><span class="elapsed-clock-label">Elapsed time</span><strong data-elapsed role="timer">00:00:00</strong></div>
     <div class="task-workspace" data-workspace>
       <div class="task-prompt-pane">
         <label>Task ${number} prompt / question (optional)
@@ -235,7 +240,7 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
   const prompt = get("prompt"), answer = get("answer"), preset = get("duration"), minutes = get("minutes"), seconds = get("seconds");
   const start = get("start"), reset = get("reset"), clock = get("clock"), total = get("total"), measured = get("measured"), wpm = get("wpm"), status = get("status");
   if (number === 1) promptImage.mount(get("task-image"), prompt);
-  const draftCount = get("draft-count");
+  const draftCount = get("draft-count"), elapsed = get("elapsed");
   const session = createSession();
   const totals = createTotals(number, getStorage());
   let previousWords = 0;
@@ -253,6 +258,8 @@ function editor(number, shared, notifyShared, notifyPrompt, promptImage) {
     const now = Date.now(), sharedRunning = shared.running(now);
     const current = showShared ? shared.read(number - 1, now) : session.read(now), running = current.state === "running";
     clock.textContent = formatTime(current.remaining);
+    const elapsedText = formatElapsed(current.elapsed);
+    if (elapsed.textContent !== elapsedText) elapsed.textContent = elapsedText;
     refreshTotals();
     measured.textContent = current.measured;
     wpm.textContent = current.wpm.toFixed(1);
