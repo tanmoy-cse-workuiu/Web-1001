@@ -78,7 +78,7 @@ function editor(number, shared, notifyShared, notifyPrompt) {
   const card = document.createElement("article");
   card.className = "writing-card";
   card.innerHTML = `
-    <h3>Writing box ${number}</h3>
+    <h3>Task ${number} Writing</h3>
     <div class="writing-controls">
       <label>Duration
         <select data-duration><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="1200">20 minutes</option><option value="2400">40 minutes</option><option value="custom">Custom</option></select>
